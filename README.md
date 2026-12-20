@@ -11,6 +11,7 @@ A Java agent for development. Start the JVM with it, or attach it to one that is
 [![Java 17 | 21 | 25](https://img.shields.io/badge/Java-17%20%7C%2021%20%7C%2025-blue)](https://openjdk.org/)
 [![Stock JDK](https://img.shields.io/badge/JDK-stock%2C%20unpatched-brightgreen)](https://omarmahamid.github.io/jhotreload/how-it-works/compared/)
 [![Proof](https://img.shields.io/badge/proof-35%20checks-brightgreen)](https://omarmahamid.github.io/jhotreload/proof/)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Docs](https://github.com/omarmahamid/jhotreload/actions/workflows/docs.yml/badge.svg)](https://omarmahamid.github.io/jhotreload/)
 
 [Documentation site](https://omarmahamid.github.io/jhotreload/) · [Quick start](#quick-start) · [Attach to a running JVM](#attach-to-a-running-jvm) · [How it works](#how-it-works) · [Live simulation](https://omarmahamid.github.io/jhotreload/simulation/) · [Limits](#limits)
@@ -191,3 +192,7 @@ The two skipped programs use Java 25 syntax. What each check proves: [Proof](htt
 - **It is a development tool.** Do not run it in production.
 
 The full list: [Limits](https://omarmahamid.github.io/jhotreload/limits/). The plan for the first two: [What is next](https://omarmahamid.github.io/jhotreload/roadmap/).
+
+## License
+
+Apache License 2.0. The agent jar you build bundles [ASM](https://asm.ow2.io/), which is under the BSD 3-Clause licence.
