@@ -11,7 +11,7 @@ public final class RelocateAsm {
 
 	private static final String ORIGINAL = "org/objectweb/asm/";
 
-	private static final String RELOCATED = "hotreload/asm/";
+	private static final String RELOCATED = "jhotreload/asm/";
 
 	private RelocateAsm() {
 	}

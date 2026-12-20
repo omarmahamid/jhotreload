@@ -10,6 +10,7 @@ public class App {
 			for (var greeter : greeters) {
 				report(greeter);
 			}
+			Probes.run();
 			Thread.sleep(400);
 		}
 	}
