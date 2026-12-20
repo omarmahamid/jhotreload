@@ -58,14 +58,20 @@ nav:
       - Reading the log: log.md
   - How it works:
       - The life of one reload: how-it-works/index.md
+      - Inside the JVM: how-it-works/jvm-map.md
+      - The bytecode, before and after: how-it-works/bytecode.md
       - Stubs, the first-load rewrite: how-it-works/stubs.md
       - Version classes and call sites: how-it-works/versions.md
+      - The life of a call site: how-it-works/call-site.md
+      - The life of a class: how-it-works/class-lifecycle.md
       - Fields added later: how-it-works/fields.md
       - Constructors: how-it-works/constructors.md
       - Who runs which method: how-it-works/dispatch.md
       - Attaching late: how-it-works/attach.md
       - Compared with other tools: how-it-works/compared.md
-  - Live simulation: simulation.md
+  - See it run:
+      - Live simulation: simulation.md
+      - Playground: playground.md
   - Proof: proof.md
   - Limits: limits.md
   - What is next: roadmap.md

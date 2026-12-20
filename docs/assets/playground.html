@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JHotReload playground</title>
+<style>
+:root{--paper:#fff;--paper2:#f6f6f5;--ink:#161616;--soft:#707070;--rule:#d4d4d4;--ground:#f4f4f3}
+@media (prefers-color-scheme:dark){:root{--paper:#1b1b1b;--paper2:#232323;--ink:#ececec;--soft:#9a9a9a;--rule:#3d3d3d;--ground:#121212}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:"IBM Plex Sans",-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:14px}
+main{max-width:1240px;margin:0 auto;padding:24px 20px 36px}
+.mono,code,pre{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+.eyebrow{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+h1{font-size:26px;line-height:1.2;margin:8px 0 6px;font-weight:600}
+.dek{color:var(--soft);font-size:15px;line-height:1.5;max-width:860px;margin:0 0 16px}
+.controls{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;margin:0 0 12px}
+.controls .label{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);white-space:nowrap}
+.buttons{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:13px;padding:6px 12px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:4px;cursor:pointer}
+button.run{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+button:disabled{opacity:.38;cursor:not-allowed}
+.trace{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:34px;margin:0 0 12px;padding:6px 10px;background:var(--paper);border:1px solid var(--rule);border-radius:6px}
+.trace .step{padding:3px 9px;border:1px solid var(--rule);border-radius:999px;font-size:12px;color:var(--soft);transition:all .2s}
+.trace .step.on{border-color:var(--ink);color:var(--paper);background:var(--ink)}
+.trace .arrow{color:var(--soft)}
+.grid{display:grid;grid-template-columns:1.15fr 1fr 1.15fr;gap:12px}
+.wide{grid-column:span 2}
+@media (max-width:900px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.controls{grid-template-columns:1fr}}
+.panel{background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:12px 14px;min-height:150px}
+.panel h2{margin:0 0 2px;font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+.panel .sub{color:var(--soft);font-size:12.5px;margin:0 0 10px}
+pre{margin:0;font-size:12.5px;line-height:1.55;white-space:pre-wrap}
+#source{max-height:330px;overflow:auto;padding-left:11px}
+.card.old{padding:5px 10px;margin-bottom:6px}
+pre .new{display:block;border-left:3px solid var(--ink);padding-left:8px;margin-left:-11px;background:var(--paper2)}
+.card{border:1.6px solid var(--ink);border-radius:6px;padding:8px 10px;margin:0 0 8px;transition:box-shadow .2s,background .2s}
+.card.old{border:1.4px dashed var(--soft);opacity:.5}
+.card .name{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-weight:600;font-size:13.5px;display:flex;justify-content:space-between;gap:8px}
+.card .name span{font-family:"IBM Plex Sans",sans-serif;font-weight:400;color:var(--soft);font-size:12px}
+.row{display:flex;justify-content:space-between;gap:8px;background:var(--paper2);border:1px solid var(--rule);border-radius:4px;padding:4px 8px;margin-top:5px;font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:12.5px;transition:all .2s}
+.row em{font-family:"IBM Plex Sans",sans-serif;font-style:normal;color:var(--soft);font-size:12px;white-space:nowrap}
+.row.added{background-image:repeating-linear-gradient(45deg,transparent 0 5px,rgba(128,128,128,.22) 5px 6px)}
+.hot{box-shadow:0 0 0 3px var(--ink)!important;background:var(--paper2)}
+.row.hot{border-color:var(--ink)}
+.objects{display:flex;flex-wrap:wrap;gap:10px}
+.object{flex:1 1 220px;max-width:300px;cursor:pointer}
+.object.selected{box-shadow:0 0 0 2px var(--soft)}
+.side{margin-top:6px;border-top:1px dashed var(--soft);padding-top:5px}
+.side .cap{font-size:11.5px;color:var(--soft)}
+.epoch{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:12.5px;margin:0 0 6px}
+.log{margin-top:12px;background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:10px 14px;font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.6;height:170px;overflow:auto;white-space:pre-wrap}
+.log .agent{color:var(--soft)}
+.log .refused{font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<div class="eyebrow">JHotReload · playground</div>
+<h1>Edit a class while its objects are alive</h1>
+<p class="dek">Pick an edit to compile it into the running JVM. Then create objects and call methods, and follow each call through the loaded class, its call site and the version class that holds the code.</p>
+
+<div class="controls">
+<div class="label">Edit and compile</div>
+<div class="buttons">
+<button id="eBody">Change the body of add()</button>
+<button id="eTotal">Add method total()</button>
+<button id="eVisits">Add field visits = 100</button>
+<button id="eCtor">Add constructor Cart(owner, items)</button>
+<button id="eSuper">Change the superclass</button>
+</div>
+<div class="label">Run</div>
+<div class="buttons">
+<button id="rNew" class="run">new Cart("…")</button>
+<button id="rNew2" class="run">new Cart("eve", 3)</button>
+<button id="rAdd" class="run">add(1)</button>
+<button id="rTotal" class="run">total()</button>
+<button id="reset">Start over</button>
+</div>
+</div>
+
+<div class="trace" id="trace"><span class="step">Calls run on the selected object. Click an object to select it.</span></div>
+
+<div class="grid">
+<section class="panel" id="loadedPanel"><h2>The loaded class</h2><p class="sub">In the JVM since first load. An edit never changes it.</p><div id="loaded"></div></section>
+<section class="panel"><h2>Call sites</h2><p class="epoch" id="epoch"></p><div id="sites"></div></section>
+<section class="panel"><h2>Version classes</h2><p class="sub">Hidden classes that hold the code. One per compile.</p><div id="versions"></div></section>
+<section class="panel"><h2>Your source file</h2><p class="sub">Cart.java, as you last compiled it</p><pre id="source"></pre></section>
+<section class="panel wide"><h2>The heap</h2><p class="sub">Objects are created once and never replaced. A field added later lives in a side map.</p><div class="objects" id="objects"></div></section>
+</div>
+<div class="log" id="log" aria-live="polite"></div>
+</main>
+<script>
+(function(){
+var S, busy=false, names=['ada','bob','cy','dee'];
+var $=function(id){return document.getElementById(id)};
+function h(tag, cls, html){var e=document.createElement(tag);if(cls){e.className=cls}if(html!==undefined){e.innerHTML=html}return e}
+function log(text, kind){var d=h('div',kind||'');d.textContent=text;$('log').appendChild(d);$('log').scrollTop=$('log').scrollHeight}
+
+function reset(){
+  S={version:0,epoch:0,body:false,total:false,visits:false,ctor:false,objects:[],selected:null,nextId:1,
+     sites:{add:{label:'stub of add(int)',where:'in the loaded class',linked:null},
+            init:{label:'body of Cart(String)',where:'in the loaded class',linked:null},
+            make:{label:'new Cart(...)',where:'in your code',linked:null}},
+     versions:[]};
+  S.versions.push({n:0,methods:methods()});
+  $('log').textContent='';
+  log('[jhotreload] reloading the classes compiled into [/app/target/classes]','agent');
+  build('ada',null,true);
+  trace(['Calls run on the selected object. Click an object to select it.']);
+  render();
+}
+function methods(){
+  var m=[{id:'add',text:'add(self, int)'},{id:'init',text:'$$init(self, String)',note:'constructor body'}];
+  if(S&&S.total){m.push({id:'total',text:'total(self)',added:true})}
+  if(S&&S.visits){m.push({id:'initial',text:'$$initial$visits(self)',note:'initial value',added:true})}
+  if(S&&S.ctor){m.push({id:'init2',text:'$$init(self, String, int)',note:'constructor body',added:true});m.push({id:'deleg',text:'$$delegation(String, int)',note:'this(owner)',added:true})}
+  return m;
+}
+function source(){
+  var L=[];function a(t,n){L.push({t:t,n:n})}
+  a('public class Cart {');a('');
+  a('    private final String owner;');a('    private int items;');
+  if(S.visits){a('    private int visits = 100;',true)}
+  a('');a('    public Cart(String owner) {');a('        this.owner = owner;');a('    }');
+  if(S.ctor){a('');a('    public Cart(String owner, int items) {',true);a('        this(owner);',true);a('        this.items = items;',true);a('    }',true)}
+  a('');a('    public String add(int count) {');a('        this.items += count;');
+  if(S.visits){a('        this.visits++;',true)}
+  var tail=S.visits?' + " visits=" + this.visits;':';';
+  if(S.body){a('        return this.owner + " holds " + this.items + " items"'+tail,true)}
+  else{a('        return this.owner + " has " + this.items'+tail,S.visits)}
+  a('    }');
+  if(S.total){a('');a('    public String total() {',true);a('        return "total " + this.items * 5;',true);a('    }',true)}
+  a('}');
+  return L;
+}
+function render(){
+  var pre=$('source');pre.textContent='';
+  source().forEach(function(l){var s=h('span',l.n?'new':'');s.textContent=l.t+'\n';pre.appendChild(s)});
+  var ld=$('loaded');ld.textContent='';
+  var c=h('div','card');c.id='loadedCard';c.appendChild(h('div','name','Cart <span>frozen</span>'));
+  [['owner, items','fields'],['$$sideFields','added at first load'],['Cart(String)','super(), then a jump','sInit'],['add(int)','stub','sAdd']].forEach(function(r){var x=h('div','row',r[0]+' <em>'+r[1]+'</em>');if(r[2]){x.id=r[2]}c.appendChild(x)});
+  ld.appendChild(c);
+  var vs=$('versions');vs.textContent='';
+  S.versions.slice().reverse().forEach(function(v){
+    var card=h('div','card'+(v.n===S.version?'':' old'));card.id='v'+v.n;
+    card.appendChild(h('div','name','Cart$$v'+v.n+' <span>'+(v.n===S.version?'current':'previous')+'</span>'));
+    if(v.n===S.version){v.methods.forEach(function(m){var r=h('div','row'+(m.added?' added':''),m.text+' <em>'+(m.note||(m.added?'added':''))+'</em>');r.id='v'+v.n+'-'+m.id;card.appendChild(r)})}
+    vs.appendChild(card);
+  });
+  $('epoch').textContent='epoch '+S.epoch+(S.epoch?'  ·  a reload invalidated every site':'  ·  no reload yet');
+  var st=$('sites');st.textContent='';
+  Object.keys(S.sites).forEach(function(k){var s=S.sites[k];
+    var r=h('div','row',s.label+' <em>'+(s.linked===null?'not linked yet':(s.stale?'relinks on next use':'→ '+s.linked))+'</em>');r.id='site-'+k;r.title=s.where;st.appendChild(r)});
+  var ob=$('objects');ob.textContent='';
+  S.objects.forEach(function(o){
+    var card=h('div','card object'+(S.selected===o.id?' selected':''));card.id='o'+o.id;
+    card.appendChild(h('div','name','Cart@'+o.id+' <span>built on v'+o.builtOn+(S.selected===o.id?' · selected':'')+'</span>'));
+    card.appendChild(h('div','row','owner = "'+o.owner+'" <em>field</em>'));
+    card.appendChild(h('div','row','items = '+o.items+' <em>field</em>'));
+    if(S.visits){var side=h('div','side');side.appendChild(h('div','cap','side map of this object'));
+      side.appendChild(h('div','row added','visits = '+(o.visits===undefined?'—':o.visits)+' <em>'+(o.visits===undefined?'not read yet':(o.lazy?'initialized on first read':'set by the constructor'))+'</em>'));card.appendChild(side)}
+    card.onclick=function(){if(!busy){S.selected=o.id;render()}};
+    ob.appendChild(card);
+  });
+  $('eBody').disabled=busy||S.body;$('eTotal').disabled=busy||S.total;$('eVisits').disabled=busy||S.visits;$('eCtor').disabled=busy||S.ctor;$('eSuper').disabled=busy;
+  $('rNew').disabled=busy||S.objects.length>=4;$('rNew2').disabled=busy||!S.ctor||S.objects.length>=4;
+  $('rAdd').disabled=busy||S.selected===null;$('rTotal').disabled=busy||!S.total||S.selected===null;$('reset').disabled=busy;
+  $('rNew').textContent='new Cart("'+names[Math.min(S.objects.length,3)]+'")';
+}
+function trace(steps, active){
+  var t=$('trace');t.textContent='';
+  steps.forEach(function(s,i){if(i){t.appendChild(h('span','arrow','→'))}t.appendChild(h('span','step'+(i===active?' on':''),s))});
+}
+function play(steps, done){
+  busy=true;render();var i=0,labels=steps.map(function(s){return s.text});
+  (function next(){
+    document.querySelectorAll('.hot').forEach(function(e){e.classList.remove('hot')});
+    if(i>=steps.length){trace(labels,-1);busy=false;done();render();return}
+    var s=steps[i];if(s.act){s.act();render()}
+    trace(labels,i);
+    (s.ids||[]).forEach(function(id){var e=$(id);if(e){e.classList.add('hot')}});
+    i++;setTimeout(next,s.wait||620);
+  })();
+}
+function link(key, target){
+  var s=S.sites[key], needs=s.linked===null||s.stale;
+  s.linked=target;s.stale=false;
+  return needs;
+}
+function build(owner, items, quiet){
+  var o={id:S.nextId++,owner:owner,items:0,builtOn:S.version};
+  if(S.visits){o.visits=100;o.lazy=false}
+  if(items!==null){o.items=items}
+  S.objects.push(o);S.selected=o.id;
+  if(!quiet){log('new Cart("'+owner+'"'+(items===null?'':', '+items)+') -> Cart@'+o.id)}
+  return o;
+}
+function compile(change, diff){
+  play([
+    {text:'the compiler writes Cart.class',ids:['source']},
+    {text:'the agent waits for two equal scans',ids:[]},
+    {text:'shape check against the loaded class',ids:['loadedCard']},
+    {text:'write and define Cart$$v'+(S.version+1),ids:[],act:function(){change();S.version++;S.versions.push({n:S.version,methods:methods()})}},
+    {text:'publish, then invalidate the epoch',ids:['v'+(S.version+1)],act:function(){S.epoch++;Object.keys(S.sites).forEach(function(k){if(S.sites[k].linked!==null){S.sites[k].stale=true}})}}
+  ],function(){log('[jhotreload] RELOADED shop.Cart v'+S.version+' ['+diff+']','agent')});
+}
+$('eBody').onclick=function(){compile(function(){S.body=true},'')};
+$('eTotal').onclick=function(){compile(function(){S.total=true;S.sites.total={label:'cart.total()',where:'in your code',linked:null}},'+method total()Ljava/lang/String;')};
+$('eVisits').onclick=function(){compile(function(){S.visits=true;S.sites.visits={label:'this.visits',where:'in the version class',linked:null}},'+field visitsI')};
+$('eCtor').onclick=function(){compile(function(){S.ctor=true},'+constructor (Ljava/lang/String;I)V')};
+$('eSuper').onclick=function(){
+  play([
+    {text:'the compiler writes Cart.class',ids:['source']},
+    {text:'the agent waits for two equal scans',ids:[]},
+    {text:'shape check: the superclass differs from the loaded one',ids:['loadedCard'],wait:1100},
+    {text:'refused, nothing is published',ids:[]}
+  ],function(){log('[jhotreload] REFUSED shop.Cart needs restart: superclass changed from java/lang/Object to shop/BaseCart','agent refused')});
+};
+$('rNew').onclick=function(){
+  var owner=names[Math.min(S.objects.length,3)], v=S.version;
+  var relinkMake=link('make','the loaded constructor'), relinkInit=link('init','Cart$$v'+v+'.$$init');
+  play([
+    {text:'new Cart("'+owner+'") in your code',ids:[]},
+    {text:'call site'+(relinkMake?' links':'')+': the loaded constructor',ids:['site-make']},
+    {text:'loaded constructor runs super()',ids:['sInit']},
+    {text:'its jump'+(relinkInit?' links':'')+' to v'+v,ids:['site-init']},
+    {text:'Cart$$v'+v+'.$$init assigns the fields',ids:['v'+v+'-init'],act:function(){build(owner,null)}}
+  ],function(){});
+};
+$('rNew2').onclick=function(){
+  var v=S.version;link('make','built from the version classes');
+  play([
+    {text:'new Cart("eve", 3) in your code',ids:[]},
+    {text:'call site: no such loaded constructor',ids:['site-make','loadedCard']},
+    {text:'$$delegation(String, int) says this("eve")',ids:['v'+v+'-deleg']},
+    {text:'create the object through Object()',ids:[]},
+    {text:'run $$init(String), then $$init(String, int)',ids:['v'+v+'-init','v'+v+'-init2'],act:function(){build('eve',3)}}
+  ],function(){});
+};
+function selected(){return S.objects.filter(function(o){return o.id===S.selected})[0]}
+$('rAdd').onclick=function(){
+  var o=selected(), v=S.version, relink=link('add','Cart$$v'+v+'.add');
+  var steps=[
+    {text:'cart.add(1) on Cart@'+o.id,ids:['o'+o.id]},
+    {text:'the JVM picks the stub',ids:['sAdd']},
+    {text:'call site'+(relink?' links':' is linked')+' to v'+v,ids:['site-add']},
+    {text:'Cart$$v'+v+'.add runs',ids:['v'+v+'-add'],act:function(){o.items+=1}}
+  ];
+  if(S.visits){
+    link('visits','the side map');
+    if(o.visits===undefined){steps.push({text:'visits has no value: run $$initial$visits',ids:['v'+v+'-initial','site-visits'],act:function(){o.visits=100;o.lazy=true},wait:900})}
+    steps.push({text:'visits++ in the side map',ids:['o'+o.id,'site-visits'],act:function(){o.visits+=1}});
+  }
+  play(steps,function(){log(o.owner+(S.body?' holds '+o.items+' items':' has '+o.items)+(S.visits?' visits='+o.visits:''))});
+};
+$('rTotal').onclick=function(){
+  var o=selected(), v=S.version, relink=link('total','Cart$$v'+v+'.total');
+  play([
+    {text:'cart.total() on Cart@'+o.id,ids:['o'+o.id]},
+    {text:'not in the loaded class',ids:['loadedCard']},
+    {text:'call site in your code'+(relink?' links':'')+' to v'+v,ids:['site-total']},
+    {text:'Cart$$v'+v+'.total runs',ids:['v'+v+'-total']}
+  ],function(){log('total '+o.items*5)});
+};
+$('reset').onclick=reset;
+var firstVisitsEdit=$('eVisits').onclick;
+$('eVisits').onclick=function(){S.objects.forEach(function(o){o.visits=undefined});firstVisitsEdit()};
+reset();
+})();
+</script>
+</body>
+</html>

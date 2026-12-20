@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 610" role="img" aria-label="A map of the JVM: application threads run stubs in the loaded class, call sites jump to the current version class, and the watcher thread defines new versions and invalidates the epoch.">
+  <defs>
+    <marker id="call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#161616"/></marker>
+    <marker id="load" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#ffffff" stroke="#161616" stroke-width="1.3"/></marker>
+    <style>
+      .sans{font-family:"IBM Plex Sans",-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#161616}
+      .mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;fill:#161616}
+      .soft{fill:#707070}
+      .tag{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-size:11px;letter-spacing:1.6px;fill:#707070}
+      .box{fill:#ffffff;stroke:#161616;stroke-width:1.6}
+      .band{fill:#f6f6f5;stroke:#d4d4d4;stroke-width:1}
+      .old{fill:#ffffff;stroke:#707070;stroke-width:1.4;stroke-dasharray:6 5}
+      .call{stroke:#161616;stroke-width:1.6;fill:none}
+      .reload{stroke:#161616;stroke-width:1.6;fill:none;stroke-dasharray:7 5}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="1098" height="608" rx="10" fill="#ffffff" stroke="#d4d4d4"/>
+
+  <text x="30" y="246" class="tag">DISK</text>
+  <rect x="30" y="258" width="160" height="70" rx="6" class="box"/>
+  <text x="46" y="288" class="mono" font-size="15" font-weight="600">Cart.class</text>
+  <text x="46" y="310" class="sans soft" font-size="12.5">watched directory</text>
+
+  <rect x="232" y="30" width="838" height="530" rx="8" fill="none" stroke="#161616" stroke-width="1.2"/>
+  <text x="250" y="22" class="tag">THE JVM</text>
+
+  <rect x="246" y="46" width="810" height="92" rx="6" class="band"/>
+  <text x="262" y="70" class="tag">THREADS</text>
+  <rect x="420" y="72" width="220" height="46" rx="23" class="box"/>
+  <text x="530" y="100" class="sans" font-size="14" text-anchor="middle">application threads</text>
+  <rect x="760" y="72" width="220" height="46" rx="23" class="box"/>
+  <text x="870" y="100" class="mono" font-size="14" text-anchor="middle">jhotreload-watcher</text>
+
+  <rect x="246" y="176" width="810" height="116" rx="6" class="band"/>
+  <text x="262" y="200" class="tag">CLASS SPACE</text>
+  <rect x="420" y="196" width="220" height="76" rx="6" class="box"/>
+  <text x="438" y="226" class="mono" font-size="16" font-weight="600">Cart</text>
+  <text x="438" y="250" class="sans soft" font-size="13">the loaded class, stubs only</text>
+  <rect x="720" y="196" width="200" height="76" rx="6" class="box"/>
+  <text x="738" y="226" class="mono" font-size="16" font-weight="600">Cart$$v1</text>
+  <text x="738" y="250" class="sans soft" font-size="13">hidden class, current</text>
+  <rect x="940" y="210" width="104" height="48" rx="6" class="old"/>
+  <text x="992" y="239" class="mono soft" font-size="13" text-anchor="middle">Cart$$v0</text>
+
+  <rect x="246" y="330" width="810" height="216" rx="6" class="band"/>
+  <text x="262" y="354" class="tag">HEAP</text>
+  <rect x="420" y="350" width="220" height="66" rx="6" class="box"/>
+  <text x="438" y="378" class="sans" font-size="15" font-weight="600">call sites</text>
+  <text x="438" y="400" class="sans soft" font-size="13">one per invokedynamic</text>
+  <rect x="420" y="456" width="220" height="66" rx="6" class="box"/>
+  <text x="438" y="484" class="sans" font-size="15" font-weight="600">the epoch</text>
+  <text x="438" y="506" class="sans soft" font-size="13">one SwitchPoint</text>
+  <rect x="720" y="350" width="140" height="66" rx="6" class="box"/>
+  <text x="736" y="378" class="mono" font-size="14" font-weight="600">Cart objects</text>
+  <text x="736" y="400" class="sans soft" font-size="13">never replaced</text>
+  <rect x="904" y="350" width="140" height="66" rx="6" class="box"/>
+  <text x="920" y="378" class="sans" font-size="15" font-weight="600">side maps</text>
+  <text x="920" y="400" class="sans soft" font-size="13">added fields</text>
+  <rect x="720" y="456" width="200" height="66" rx="6" class="box"/>
+  <text x="738" y="484" class="mono" font-size="14" font-weight="600">Registry</text>
+  <text x="738" y="506" class="sans soft" font-size="13">class to current version</text>
+
+  <path d="M530 118 L 530 194" class="call" marker-end="url(#call)"/>
+  <text x="540" y="182" class="sans" font-size="12.5">runs a stub</text>
+  <path d="M530 272 L 530 348" class="call" marker-end="url(#call)"/>
+  <text x="540" y="316" class="mono" font-size="12.5">invokedynamic</text>
+  <path d="M640 372 C 690 372, 700 300, 760 274" class="call" marker-end="url(#call)"/>
+  <text x="652" y="326" class="sans" font-size="12.5">jumps to</text>
+  <path d="M800 272 L 792 348" class="call" marker-end="url(#call)"/>
+  <text x="806" y="316" class="sans" font-size="12.5">works on</text>
+  <path d="M860 383 L 902 383" class="call" marker-end="url(#call)"/>
+  <path d="M530 416 L 530 454" class="call" marker-end="url(#call)"/>
+  <text x="540" y="440" class="sans" font-size="12.5">guarded by</text>
+  <path d="M640 404 C 690 420, 690 470, 718 482" class="call" marker-end="url(#call)"/>
+  <text x="650" y="452" class="sans" font-size="12.5">asks</text>
+
+  <path d="M900 118 L 900 156 L 110 156 L 110 256" class="reload" marker-end="url(#load)"/>
+  <text x="250" y="170" class="sans" font-size="12.5">scans every 150 ms</text>
+  <path d="M820 118 L 820 194" class="reload" marker-end="url(#load)"/>
+  <text x="830" y="150" class="sans" font-size="12.5">defines</text>
+  <path d="M980 95 L 1062 95 L 1062 578 L 530 578 L 530 524" class="reload" marker-end="url(#load)"/>
+  <text x="700" y="596" class="sans" font-size="12.5">invalidates</text>
+  <path d="M1062 489 L 922 489" class="reload" marker-end="url(#load)"/>
+  <text x="962" y="508" class="sans" font-size="12.5">publishes</text>
+
+  <path d="M30 574 L 78 574" class="call" marker-end="url(#call)"/>
+  <text x="88" y="578" class="sans soft" font-size="12.5">a call</text>
+  <path d="M30 594 L 78 594" class="reload" marker-end="url(#load)"/>
+  <text x="88" y="598" class="sans soft" font-size="12.5">a reload</text>
+</svg>

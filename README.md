@@ -154,7 +154,9 @@ Each row with code: [What reloads](https://omarmahamid.github.io/jhotreload/what
 4. **Constructors.** `new` on a reloadable class is an `invokedynamic` site. A constructor that did not exist at load is run from the version class, and the object is built through the nearest loaded constructor.
 5. **Late attach.** A class that was loaded before the agent arrived is retransformed once to put the same stubs in. That changes method bodies only, which every JDK allows.
 
-The docs follow one reload from the compiler to the next call: [The life of one reload](https://omarmahamid.github.io/jhotreload/how-it-works/). Or watch it step by step in the [live simulation](https://omarmahamid.github.io/jhotreload/simulation/).
+The docs follow one reload from the compiler to the next call: [The life of one reload](https://omarmahamid.github.io/jhotreload/how-it-works/). Or watch it step by step in the [live simulation](https://omarmahamid.github.io/jhotreload/simulation/), and edit a class yourself in the [playground](https://omarmahamid.github.io/jhotreload/playground/).
+
+The docs also show [the real bytecode](https://omarmahamid.github.io/jhotreload/how-it-works/bytecode/) the agent writes and [where each part lives in the JVM](https://omarmahamid.github.io/jhotreload/how-it-works/jvm-map/).
 
 ## Compared with other tools
 

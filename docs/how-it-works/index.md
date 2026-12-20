@@ -8,6 +8,9 @@ The JVM freezes the shape of a class once it is loaded. The built-in `redefineCl
 
 JHotReload does not fight that rule. It makes the loaded class so small that the rule no longer matters: the class keeps its name, its fields and its method signatures, and none of its code.
 
+!!! tip "Prefer to click"
+    The [playground](../playground.md) lets you compile edits into a small model of the JVM and follow each call.
+
 ## The parts
 
 | Part | Class | Job |

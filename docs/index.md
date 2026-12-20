@@ -53,5 +53,8 @@ Every row, with code: [What reloads](what-reloads.md).
 | Know exactly which edits go live | [What reloads](what-reloads.md) |
 | Understand the design | [The life of one reload](how-it-works/index.md) |
 | Watch a reload step by step | [Live simulation](simulation.md) |
+| Edit a class yourself and follow every call | [Playground](playground.md) |
+| See the real bytecode the agent writes | [The bytecode, before and after](how-it-works/bytecode.md) |
+| See where each part lives in the JVM | [Inside the JVM](how-it-works/jvm-map.md) |
 | Check the claims | [Proof](proof.md) |
 | Know where it stops | [Limits](limits.md) |
