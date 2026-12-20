@@ -2,11 +2,11 @@
 
 # JHotReload
 
-### Change the code. Keep the process.
+### Your AI agent keeps writing. The JVM stays up.
 
-**Recompile a class and it is live in the running JVM in under half a second. New methods, fields and constructors included. No restart, no lost state, no patched JDK.**
+**Write, compile, watch it fail, fix, try again. Every round is live in the running JVM in under half a second. New methods, fields and constructors included. No restart, no lost state, no patched JDK.**
 
-A Java agent for development. Start the JVM with it, or attach it to one that is already running.
+Built for the loop coding agents live in. It works the same for a human with an editor.
 
 [![Java 17 | 21 | 25](https://img.shields.io/badge/Java-17%20%7C%2021%20%7C%2025-blue)](https://openjdk.org/)
 [![Stock JDK](https://img.shields.io/badge/JDK-stock%2C%20unpatched-brightgreen)](https://omarmahamid.github.io/jhotreload/how-it-works/compared/)
@@ -14,7 +14,7 @@ A Java agent for development. Start the JVM with it, or attach it to one that is
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Docs](https://github.com/omarmahamid/jhotreload/actions/workflows/docs.yml/badge.svg)](https://omarmahamid.github.io/jhotreload/)
 
-[Documentation site](https://omarmahamid.github.io/jhotreload/) · [Quick start](#quick-start) · [Attach to a running JVM](#attach-to-a-running-jvm) · [How it works](#how-it-works) · [Live simulation](https://omarmahamid.github.io/jhotreload/simulation/) · [Limits](#limits)
+[Documentation site](https://omarmahamid.github.io/jhotreload/) · [For AI agents](#built-for-the-agent-loop) · [Quick start](#quick-start) · [Attach to a running JVM](#attach-to-a-running-jvm) · [How it works](#how-it-works) · [Live simulation](https://omarmahamid.github.io/jhotreload/simulation/) · [Limits](#limits)
 
 </div>
 
@@ -37,6 +37,57 @@ The JVM was started without the agent. The edit added a method, a lambda and thr
 | Compile an edit to two classes | 0.65 s |
 | The edit is live after the compiler finishes | **0.19 s** |
 | Process ID before and after | the same |
+
+## Built for the agent loop
+
+A coding agent does not write a change once. It writes, runs, reads the error, and writes again, many times for one task. If every round costs a build and a restart, the agent spends its time waiting for a JVM to boot, and it loses whatever the process had in memory: the session, the cache, the request it was halfway through reproducing.
+
+```mermaid
+flowchart LR
+    W["the agent edits<br/>a .java file"] --> C["javac<br/>one file"]
+    C --> L["live in the<br/>running JVM"]
+    L --> O["the agent calls it,<br/>reads the result"]
+    O -- "wrong: fix it" --> W
+    O -- "right: done" --> D["no restart happened"]
+```
+
+| One round of the loop | With a restart | With JHotReload |
+|---|---|---|
+| What runs | The build, then the whole application boots | `javac` on the files that changed |
+| Wait before the agent can test | The build plus the start-up time | **0.2 to 0.3 s** after the compiler finishes |
+| State in the process | Gone | Kept |
+| How the agent knows it worked | It polls until the port answers | One log line: `RELOADED`, or `REFUSED` with the reason |
+
+Three things make it fit an agent in particular:
+
+- **It joins a JVM that is already up.** The agent does not need the service started in a special way. `./attach.sh <pid> <classes directory>` makes the running process reloadable in about two seconds.
+- **It answers in one line.** After each compile the agent reads a log file. `RELOADED` means test now. `REFUSED ... needs restart: <reason>` means this one edit needs a restart, and says why. The agent never has to guess whether its code is running.
+- **It takes structural edits.** An agent rarely changes one method body. It adds a helper, a field, a constructor argument. Those go live too.
+
+<details>
+<summary><b>Instructions to paste into your agent's rules file</b></summary>
+
+Put this in `CLAUDE.md`, `AGENTS.md`, or whatever your agent reads, with your own paths:
+
+```text
+The service is running with JHotReload. Do not restart it to test a change.
+
+After you edit a .java file:
+1. Compile only that file into the watched directory:
+     javac -cp "<classpath of the service>" -d <watched classes directory> <the file>
+2. Read the last lines of <jhotreload log file>.
+     RELOADED   the change is live. Test it now.
+     REFUSED    the reason says what needs a restart. Restart only then.
+     HELD_BACK  another class in the same compile was refused. Fix that one.
+3. Call the service and check the result. If it is wrong, edit and repeat from step 1.
+
+If the service is not running with JHotReload yet:
+     <path to jhotreload>/attach.sh <pid> <watched classes directory> <jhotreload log file>
+```
+
+</details>
+
+More: [Use it with an AI agent](https://omarmahamid.github.io/jhotreload/agents/).
 
 ![A loaded class holds only stubs. Each stub jumps to the current version class, which holds the code. The object and its state are never replaced.](docs/assets/mechanism.svg)
 

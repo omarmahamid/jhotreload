@@ -1,6 +1,6 @@
 site_name: JHotReload
 site_url: https://omarmahamid.github.io/jhotreload/
-site_description: A Java agent that applies code changes to a running JVM on a stock JDK, with no restart
+site_description: Hot reload for the JVM, built for AI coding agents. Code changes go live in a running JVM on a stock JDK, with no restart
 repo_url: https://github.com/omarmahamid/jhotreload
 repo_name: omarmahamid/jhotreload
 edit_uri: ""
@@ -54,6 +54,7 @@ nav:
   - Use it:
       - Getting started: getting-started.md
       - Attach to a running JVM: attach.md
+      - Use it with an AI agent: agents.md
       - What reloads: what-reloads.md
       - Reading the log: log.md
   - How it works:

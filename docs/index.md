@@ -1,6 +1,10 @@
 # JHotReload
 
+**Your AI agent keeps writing. The JVM stays up.**
+
 JHotReload is a Java agent that applies code changes to a running JVM. You recompile a class and the change is live: new methods, fields, constructors, lambdas and classes. The process is the same one, and the objects in it keep their state.
+
+It was built for the loop a coding agent lives in: write, run, read the error, fix, run again. Each round is live in under half a second, with no restart in between. See [Use it with an AI agent](agents.md).
 
 It runs on a stock JDK, 17, 21 or 25. It needs no patched JVM and no IDE plugin.
 
@@ -49,6 +53,7 @@ Every row, with code: [What reloads](what-reloads.md).
 | You want to | Read |
 |---|---|
 | Try it in five minutes | [Getting started](getting-started.md) |
+| Let a coding agent iterate without restarts | [Use it with an AI agent](agents.md) |
 | Use it on a JVM that is already running | [Attach to a running JVM](attach.md) |
 | Know exactly which edits go live | [What reloads](what-reloads.md) |
 | Understand the design | [The life of one reload](how-it-works/index.md) |
