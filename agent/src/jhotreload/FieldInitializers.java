@@ -186,16 +186,22 @@ final class FieldInitializers {
 		var initializer = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, NAME_PREFIX + assigned.name,
 				descriptor, null, null);
 		var firstOfTheValue = isStatic ? statement.first() : statement.first() + 1;
+		var firstCopied = firstOfTheValue;
+		while (firstCopied > 0 && instructions[firstCopied - 1].getOpcode() < 0) {
+			firstCopied--;
+		}
 		var labels = new HashMap<LabelNode, LabelNode>();
-		for (var index = firstOfTheValue; index < statement.last(); index++) {
+		for (var index = firstCopied; index < statement.last(); index++) {
 			if (instructions[index] instanceof LabelNode label) {
 				labels.put(label, new LabelNode());
 			}
 		}
-		for (var index = firstOfTheValue; index < statement.last(); index++) {
+		for (var index = firstCopied; index < statement.last(); index++) {
 			var instruction = instructions[index];
 			if (instruction instanceof FrameNode frame) {
-				initializer.instructions.add(frameWithoutTheConstructorState(owner, frame, labels, isStatic));
+				if (index >= firstOfTheValue) {
+					initializer.instructions.add(frameWithoutTheConstructorState(owner, frame, labels, isStatic));
+				}
 			}
 			else if (!(instruction instanceof LineNumberNode line) || labels.containsKey(line.start)) {
 				initializer.instructions.add(instruction.clone(labels));

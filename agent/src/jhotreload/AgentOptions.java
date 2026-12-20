@@ -5,10 +5,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 
-record AgentOptions(List<Path> watchedDirectories) {
+record AgentOptions(List<Path> watchedDirectories, Optional<Path> logFile) {
 
 	private static final String WATCH = "watch";
+
+	private static final String LOG = "log";
 
 	static AgentOptions parse(String arguments) {
 		if (arguments == null || arguments.isBlank()) {
@@ -29,7 +32,10 @@ record AgentOptions(List<Path> watchedDirectories) {
 				directories.add(Path.of(directory).toAbsolutePath().normalize());
 			}
 		}
-		return new AgentOptions(List.copyOf(directories));
+		var logFile = Optional.ofNullable(values.get(LOG))
+			.filter(value -> !value.isBlank())
+			.map(value -> Path.of(value).toAbsolutePath().normalize());
+		return new AgentOptions(List.copyOf(directories), logFile);
 	}
 
 	private static String required(HashMap<String, String> values, String name) {

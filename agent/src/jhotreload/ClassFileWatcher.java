@@ -33,12 +33,12 @@ final class ClassFileWatcher implements Runnable {
 	private record Stamp(long modifiedMillis, long size) {
 	}
 
-	private record Snapshot(Map<Path, Stamp> stamps, Set<String> classNames) {
+	private record Snapshot(Map<Path, Stamp> stamps, Set<String> classNames, boolean isComplete) {
 	}
 
 	static void start(List<Path> directories) {
 		var baseline = scan(directories);
-		Registry.classFilesOnDisk(baseline.classNames());
+		Registry.classFilesSeenOnDisk(baseline.classNames());
 		var thread = new Thread(new ClassFileWatcher(directories, baseline), "jhotreload-watcher");
 		thread.setDaemon(true);
 		thread.start();
@@ -62,7 +62,7 @@ final class ClassFileWatcher implements Runnable {
 
 	private void applyChangesOnceTheCompilerHasFinishedWriting() throws IOException {
 		var seen = scan(this.directories);
-		var stillBeingWritten = !seen.equals(this.lastSeen);
+		var stillBeingWritten = !seen.isComplete() || !seen.equals(this.lastSeen);
 		this.lastSeen = seen;
 		if (stillBeingWritten) {
 			return;
@@ -74,7 +74,7 @@ final class ClassFileWatcher implements Runnable {
 			}
 		}
 		this.applied = seen;
-		Registry.classFilesOnDisk(seen.classNames());
+		Registry.classFilesSeenOnDisk(seen.classNames());
 		if (changed.isEmpty()) {
 			return;
 		}
@@ -89,6 +89,9 @@ final class ClassFileWatcher implements Runnable {
 		var stamps = new HashMap<Path, Stamp>();
 		var classNames = new HashSet<String>();
 		for (var directory : directories) {
+			if (!Files.isDirectory(directory)) {
+				continue;
+			}
 			try (var paths = Files.walk(directory)) {
 				for (var path : (Iterable<Path>) paths::iterator) {
 					if (path.toString().endsWith(CLASS_FILE_SUFFIX)) {
@@ -97,11 +100,11 @@ final class ClassFileWatcher implements Runnable {
 					}
 				}
 			}
-			catch (IOException failure) {
-				throw new UncheckedIOException(failure);
+			catch (IOException | UncheckedIOException changedWhileBeingRead) {
+				return new Snapshot(Map.of(), Set.of(), false);
 			}
 		}
-		return new Snapshot(stamps, Set.copyOf(classNames));
+		return new Snapshot(stamps, Set.copyOf(classNames), true);
 	}
 
 	private static String internalName(Path directory, Path classFile) {

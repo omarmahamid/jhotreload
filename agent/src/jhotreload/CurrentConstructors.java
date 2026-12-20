@@ -40,13 +40,15 @@ final class CurrentConstructors {
 		var declaredArguments = arguments;
 		while (true) {
 			var reloadable = Registry.find(declaring).orElse(null);
-			if (reloadable == null || reloadable.constructsAsLoaded(declaredDescriptor)) {
+			if (reloadable == null || reloadable.constructorsStayAsLoaded()) {
 				break;
 			}
+			var version = reloadable.current();
 			var delegation = new Delegation();
-			invoke(code(reloadable, ConstructorSplit.DELEGATION, declaredDescriptor), delegation, declaredArguments);
-			bodiesInnermostFirst
-				.addFirst(new Body(code(reloadable, ConstructorSplit.BODY, declaredDescriptor), declaredArguments));
+			invoke(code(reloadable, version, ConstructorSplit.DELEGATION, declaredDescriptor), delegation,
+					declaredArguments);
+			bodiesInnermostFirst.addFirst(new Body(code(reloadable, version, ConstructorSplit.BODY, declaredDescriptor),
+					delegation.argumentsForTheBody()));
 			for (var assignment : delegation.earlyAssignments()) {
 				assignments.add(new PendingAssignment(reloadable, assignment));
 			}
@@ -67,8 +69,8 @@ final class CurrentConstructors {
 		return instance;
 	}
 
-	private static MethodHandle code(ReloadableClass reloadable, String name, String constructorDescriptor) {
-		var version = reloadable.current();
+	private static MethodHandle code(ReloadableClass reloadable, ClassVersion version, String name,
+			String constructorDescriptor) {
 		return version.body(new MemberKey(name, constructorDescriptor))
 			.orElseThrow(() -> new NoSuchMethodError(reloadable.type().getName() + ".<init>" + constructorDescriptor
 					+ " is not declared by version " + version.number()));

@@ -27,5 +27,6 @@ rm -rf "$BUILD/agent/META-INF" "$BUILD/agent/module-info.class"
 "$JDK/bin/javac" -cp "$ASM:$ROOT/lib/asm-commons-$ASM_VERSION.jar" -d "$BUILD/tools" "$ROOT/tools/RelocateAsm.java"
 "$JDK/bin/java" -cp "$BUILD/tools:$ASM:$ROOT/lib/asm-commons-$ASM_VERSION.jar" RelocateAsm "$BUILD/agent" "$BUILD/agent-relocated"
 
-printf 'Premain-Class: jhotreload.Agent\n' > "$BUILD/manifest"
-"$JDK/bin/jar" cfm "$BUILD/jhotreload-agent.jar" "$BUILD/manifest" -C "$BUILD/agent-relocated" .
+printf 'Premain-Class: jhotreload.Agent\nAgent-Class: jhotreload.Agent\nCan-Retransform-Classes: true\n' > "$BUILD/manifest"
+"$JDK/bin/jar" cfm "$BUILD/jhotreload-agent.jar.new" "$BUILD/manifest" -C "$BUILD/agent-relocated" .
+mv -f "$BUILD/jhotreload-agent.jar.new" "$BUILD/jhotreload-agent.jar"

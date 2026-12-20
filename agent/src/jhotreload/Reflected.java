@@ -1,6 +1,7 @@
 package jhotreload;
 
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Modifier;
 
 final class Reflected {
 
@@ -10,6 +11,18 @@ final class Reflected {
 	static boolean declaresMethod(Class<?> type, MemberKey key) {
 		for (var method : type.getDeclaredMethods()) {
 			if (method.getName().equals(key.name()) && MethodType
+				.methodType(method.getReturnType(), method.getParameterTypes())
+				.toMethodDescriptorString()
+				.equals(key.descriptor())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	static boolean implementsMethod(Class<?> type, MemberKey key) {
+		for (var method : type.getDeclaredMethods()) {
+			if (!Modifier.isAbstract(method.getModifiers()) && method.getName().equals(key.name()) && MethodType
 				.methodType(method.getReturnType(), method.getParameterTypes())
 				.toMethodDescriptorString()
 				.equals(key.descriptor())) {

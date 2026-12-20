@@ -3,6 +3,7 @@ package jhotreload;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -58,7 +59,8 @@ final class ConstructorSplit {
 
 	static MethodNode detachBody(ClassNode owner, MethodNode constructor) {
 		var call = delegationCall(owner, constructor);
-		refuseLocalsCarriedPastTheDelegation(owner, constructor, call);
+		var assignedBeforeTheCall = localsAssignedBefore(constructor, call);
+		refuseReadingLocalsAssignedBeforeTheCall(owner, constructor, call, assignedBeforeTheCall);
 		var callIndex = constructor.instructions.indexOf(call);
 		var body = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, BODY, bodyDescriptor(owner, constructor),
 				null, constructor.exceptions.toArray(String[]::new));
@@ -76,12 +78,57 @@ final class ConstructorSplit {
 			body.instructions.add(instruction);
 			instruction = next;
 		}
+		forgetLocalsTheBodyNeverReceives(body, assignedBeforeTheCall);
 		body.maxStack = constructor.maxStack;
 		body.maxLocals = constructor.maxLocals;
 		constructor.localVariables = null;
 		constructor.visibleLocalVariableAnnotations = null;
 		constructor.invisibleLocalVariableAnnotations = null;
 		return body;
+	}
+
+	private static Set<Integer> localsAssignedBefore(MethodNode constructor, MethodInsnNode call) {
+		var firstSlotThatIsNotAParameter = Type.getArgumentsAndReturnSizes(constructor.desc) >> 2;
+		var assigned = new HashSet<Integer>();
+		for (AbstractInsnNode instruction = constructor.instructions.getFirst(); instruction != call; instruction = instruction
+			.getNext()) {
+			var slot = slotWrittenBy(instruction);
+			if (slot >= firstSlotThatIsNotAParameter) {
+				assigned.add(slot);
+			}
+		}
+		return assigned;
+	}
+
+	private static void refuseReadingLocalsAssignedBeforeTheCall(ClassNode owner, MethodNode constructor,
+			MethodInsnNode call, Set<Integer> assignedBeforeTheCall) {
+		var accessedAfter = new HashSet<Integer>();
+		for (var instruction = call.getNext(); instruction != null; instruction = instruction.getNext()) {
+			var read = slotReadBy(instruction);
+			if (assignedBeforeTheCall.contains(read) && !accessedAfter.contains(read)) {
+				throw new IllegalArgumentException("Constructor " + owner.name + constructor.desc
+						+ " reads a local variable it assigned before super(...) or this(...)");
+			}
+			accessedAfter.add(read);
+			accessedAfter.add(slotWrittenBy(instruction));
+		}
+	}
+
+	private static void forgetLocalsTheBodyNeverReceives(MethodNode body, Set<Integer> assignedBeforeTheCall) {
+		var assignedByTheBody = new HashSet<Integer>();
+		for (var instruction : body.instructions) {
+			assignedByTheBody.add(slotWrittenBy(instruction));
+			if (instruction instanceof FrameNode frame && frame.local != null) {
+				var slot = 0;
+				for (var index = 0; index < frame.local.size(); index++) {
+					var entry = frame.local.get(index);
+					if (assignedBeforeTheCall.contains(slot) && !assignedByTheBody.contains(slot)) {
+						frame.local.set(index, Opcodes.TOP);
+					}
+					slot += Opcodes.LONG.equals(entry) || Opcodes.DOUBLE.equals(entry) ? 2 : 1;
+				}
+			}
+		}
 	}
 
 	static String delegationDescriptor(MethodNode constructor) {
@@ -107,7 +154,16 @@ final class ConstructorSplit {
 		method.instructions.set(call,
 				new InvokeDynamicInsnNode("delegate", "(L" + Delegation.INTERNAL_NAME + ";" + call.desc.substring(1),
 						Bootstraps.DELEGATION, Type.getObjectType(call.owner), call.desc));
+		method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+		var slot = 1;
+		for (var parameter : Type.getArgumentTypes(method.desc)) {
+			method.instructions.add(new VarInsnNode(parameter.getOpcode(Opcodes.ILOAD), slot));
+			slot += parameter.getSize();
+		}
+		method.instructions.add(new InvokeDynamicInsnNode("arguments", delegationDescriptor(method),
+				Bootstraps.ARGUMENTS_FOR_THE_BODY));
 		method.instructions.add(new InsnNode(Opcodes.RETURN));
+		method.maxStack = Math.max(method.maxStack, slot);
 		method.desc = delegationDescriptor(method);
 		method.name = DELEGATION;
 		method.access = Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC;
@@ -118,29 +174,6 @@ final class ConstructorSplit {
 		if (frameEntries != null) {
 			frameEntries.replaceAll(
 					entry -> Opcodes.UNINITIALIZED_THIS.equals(entry) ? Delegation.INTERNAL_NAME : entry);
-		}
-	}
-
-	private static void refuseLocalsCarriedPastTheDelegation(ClassNode owner, MethodNode constructor,
-			MethodInsnNode call) {
-		var firstSlotThatIsNotAParameter = Type.getArgumentsAndReturnSizes(constructor.desc) >> 2;
-		var assignedBefore = new HashSet<Integer>();
-		for (AbstractInsnNode instruction = constructor.instructions.getFirst(); instruction != call; instruction = instruction
-			.getNext()) {
-			var slot = slotWrittenBy(instruction);
-			if (slot >= firstSlotThatIsNotAParameter) {
-				assignedBefore.add(slot);
-			}
-		}
-		var accessedAfter = new HashSet<Integer>();
-		for (var instruction = call.getNext(); instruction != null; instruction = instruction.getNext()) {
-			var read = slotReadBy(instruction);
-			if (assignedBefore.contains(read) && !accessedAfter.contains(read)) {
-				throw new IllegalArgumentException("Constructor " + owner.name + constructor.desc
-						+ " reads a local variable it assigned before super(...) or this(...)");
-			}
-			accessedAfter.add(read);
-			accessedAfter.add(slotWrittenBy(instruction));
 		}
 	}
 

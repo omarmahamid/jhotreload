@@ -20,6 +20,7 @@ final class FirstLoadTransformer implements ClassFileTransformer {
 			}
 			var shape = ClassShape.of(node);
 			var master = MasterRewriter.rewrite(node);
+			VersionWriter.write(ClassFiles.read(classFile), 0);
 			Registry.awaitFirstUse(shape, classFile);
 			return master;
 		}

@@ -102,9 +102,9 @@ final class Linkers {
 	}
 
 	private static MethodHandle specialTarget(ReloadableClass caller, Class<?> owner, MemberKey key) {
-		for (var current = owner; current != null; current = owner.isInterface() ? null : current.getSuperclass()) {
+		for (var current : Registry.superclassesThenInterfacesOf(owner)) {
 			var reloadable = Registry.find(current);
-			if (reloadable.isEmpty() && Reflected.declaresMethod(current, key)) {
+			if (reloadable.isEmpty() && Reflected.implementsMethod(current, key)) {
 				break;
 			}
 			var body = reloadable.flatMap(found -> found.current().instanceBody(key));
@@ -169,10 +169,27 @@ final class Linkers {
 		var lookup = accessor.lookup();
 		return Linkage.resolve(() -> switch (opcode) {
 			case Opcodes.GETFIELD -> lookup.findGetter(owner, key.name(), fieldType);
-			case Opcodes.PUTFIELD -> lookup.findSetter(owner, key.name(), fieldType);
+			case Opcodes.PUTFIELD -> instanceSetter(lookup, owner, key, fieldType);
 			case Opcodes.GETSTATIC -> lookup.findStaticGetter(owner, key.name(), fieldType);
 			default -> lookup.findStaticSetter(owner, key.name(), fieldType);
 		});
+	}
+
+	private static MethodHandle instanceSetter(MethodHandles.Lookup lookup, Class<?> owner, MemberKey key,
+			Class<?> fieldType) throws ReflectiveOperationException {
+		try {
+			return lookup.findSetter(owner, key.name(), fieldType);
+		}
+		catch (IllegalAccessException declaredFinal) {
+			for (var declaring = owner; declaring != null; declaring = declaring.getSuperclass()) {
+				if (Reflected.declaresField(declaring, key)) {
+					var field = declaring.getDeclaredField(key.name());
+					field.setAccessible(true);
+					return lookup.unreflectSetter(field);
+				}
+			}
+			throw declaredFinal;
+		}
 	}
 
 	private static MemberKey key(String name, MethodType type) {

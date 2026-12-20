@@ -49,15 +49,27 @@ final class MasterRewriter {
 				method.instructions.insert(registration());
 				hasStaticInitializer = true;
 			}
-			else if (ConstructorSplit.CONSTRUCTOR.equals(method.name)) {
-				replaceCodeAfterDelegationWithJumpToCurrentVersion(node, method);
-			}
-			else if ((method.access & WITHOUT_BODY) == 0) {
-				replaceBodyWithJumpToCurrentVersion(node, method);
-			}
 		}
 		if (!hasStaticInitializer) {
 			node.methods.add(staticInitializerThatOnlyRegisters());
+		}
+		return withJumpsToTheCurrentVersion(node, false);
+	}
+
+	static byte[] rewriteAlreadyLoaded(ClassNode node, boolean constructorsStayAsLoaded) {
+		return withJumpsToTheCurrentVersion(node, constructorsStayAsLoaded);
+	}
+
+	private static byte[] withJumpsToTheCurrentVersion(ClassNode node, boolean constructorsStayAsLoaded) {
+		for (var method : node.methods) {
+			if (ConstructorSplit.CONSTRUCTOR.equals(method.name)) {
+				if (!constructorsStayAsLoaded) {
+					replaceCodeAfterDelegationWithJumpToCurrentVersion(node, method);
+				}
+			}
+			else if (!STATIC_INITIALIZER.equals(method.name) && (method.access & WITHOUT_BODY) == 0) {
+				replaceBodyWithJumpToCurrentVersion(node, method);
+			}
 		}
 		var writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
 		node.accept(writer);

@@ -23,6 +23,8 @@ final class Bootstraps {
 
 	static final Handle EARLY_ASSIGNMENT = bootstrap("earlyAssignment", "");
 
+	static final Handle ARGUMENTS_FOR_THE_BODY = bootstrap("argumentsForTheBody", "");
+
 	static final Handle DELEGATION = bootstrap("delegation", "Ljava/lang/Class;Ljava/lang/String;");
 
 	private Bootstraps() {

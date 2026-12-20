@@ -14,6 +14,8 @@ public final class Delegation {
 
 	static final MethodHandle DELEGATE_TO;
 
+	static final MethodHandle KEEP_ARGUMENTS_FOR_THE_BODY;
+
 	static {
 		try {
 			var lookup = MethodHandles.lookup();
@@ -21,6 +23,8 @@ public final class Delegation {
 					MethodType.methodType(void.class, String.class, Class.class, Object.class));
 			DELEGATE_TO = lookup.findVirtual(Delegation.class, "delegateTo",
 					MethodType.methodType(void.class, Class.class, String.class, Object[].class));
+			KEEP_ARGUMENTS_FOR_THE_BODY = lookup.findVirtual(Delegation.class, "keepArgumentsForTheBody",
+					MethodType.methodType(void.class, Object[].class));
 		}
 		catch (ReflectiveOperationException failure) {
 			throw new ExceptionInInitializerError(failure);
@@ -34,6 +38,8 @@ public final class Delegation {
 	private String descriptor;
 
 	private Object[] arguments;
+
+	private Object[] argumentsForTheBody;
 
 	Delegation() {
 	}
@@ -49,6 +55,14 @@ public final class Delegation {
 		this.target = target;
 		this.descriptor = descriptor;
 		this.arguments = arguments;
+	}
+
+	void keepArgumentsForTheBody(Object[] argumentsForTheBody) {
+		this.argumentsForTheBody = argumentsForTheBody;
+	}
+
+	Object[] argumentsForTheBody() {
+		return this.argumentsForTheBody;
 	}
 
 	List<EarlyAssignment> earlyAssignments() {

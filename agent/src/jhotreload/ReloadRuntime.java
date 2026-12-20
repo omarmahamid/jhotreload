@@ -46,6 +46,12 @@ public final class ReloadRuntime {
 				delegate.asCollector(Object[].class, type.parameterCount() - 1).asType(type));
 	}
 
+	public static CallSite argumentsForTheBody(MethodHandles.Lookup caller, String name, MethodType type) {
+		return new ConstantCallSite(Delegation.KEEP_ARGUMENTS_FOR_THE_BODY
+			.asCollector(Object[].class, type.parameterCount() - 1)
+			.asType(type));
+	}
+
 	public static CallSite versionBody(MethodHandles.Lookup caller, String name, MethodType type, Class<?> owner,
 			int version, String methodName, String methodDescriptor) {
 		var key = new MemberKey(methodName, methodDescriptor);

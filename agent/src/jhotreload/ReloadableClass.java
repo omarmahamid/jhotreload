@@ -2,6 +2,7 @@ package jhotreload;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -21,14 +22,40 @@ final class ReloadableClass {
 
 	private final AtomicInteger nextVersionNumber = new AtomicInteger();
 
+	private final DetachedSideFields detachedSideFields = new DetachedSideFields();
+
+	private final boolean constructorsStayAsLoaded;
+
 	private volatile ClassVersion current;
 
 	ReloadableClass(MethodHandles.Lookup lookup, ClassShape master) throws ReflectiveOperationException {
+		this(lookup, master, !lookup.lookupClass().isInterface(), false);
+	}
+
+	private ReloadableClass(MethodHandles.Lookup lookup, ClassShape master, boolean keepsSideFieldsInTheObject,
+			boolean constructorsStayAsLoaded) throws ReflectiveOperationException {
 		this.type = lookup.lookupClass();
 		this.lookup = lookup;
 		this.master = master;
-		this.sideFields = this.type.isInterface() ? null
-				: lookup.findVarHandle(this.type, MasterRewriter.SIDE_FIELDS, ConcurrentHashMap.class);
+		this.sideFields = keepsSideFieldsInTheObject
+				? lookup.findVarHandle(this.type, MasterRewriter.SIDE_FIELDS, ConcurrentHashMap.class) : null;
+		this.constructorsStayAsLoaded = constructorsStayAsLoaded;
+	}
+
+	static ReloadableClass loadedBeforeTheAgent(MethodHandles.Lookup lookup, ClassShape master,
+			boolean constructorsStayAsLoaded) throws ReflectiveOperationException {
+		return new ReloadableClass(lookup, master, false, constructorsStayAsLoaded);
+	}
+
+	boolean constructorsStayAsLoaded() {
+		return this.constructorsStayAsLoaded;
+	}
+
+	Optional<String> reasonItsConstructorsCannotChangeTo(ClassShape newest) {
+		if (this.constructorsStayAsLoaded && !newest.constructorCode().equals(this.master.constructorCode())) {
+			return Optional.of("it is a record that was loaded before the agent attached, and its constructors changed");
+		}
+		return Optional.empty();
 	}
 
 	Class<?> type() {
@@ -95,11 +122,17 @@ final class ReloadableClass {
 
 	@SuppressWarnings("unchecked")
 	ConcurrentHashMap<MemberKey, Object> sideFieldsOf(Object instance) {
+		if (this.sideFields == null) {
+			return this.detachedSideFields.of(instance);
+		}
 		return (ConcurrentHashMap<MemberKey, Object>) this.sideFields.getVolatile(instance);
 	}
 
 	@SuppressWarnings("unchecked")
 	ConcurrentHashMap<MemberKey, Object> sideFieldsCreatedFor(Object instance) {
+		if (this.sideFields == null) {
+			return this.detachedSideFields.createdFor(instance);
+		}
 		var existing = sideFieldsOf(instance);
 		if (existing != null) {
 			return existing;

@@ -13,7 +13,7 @@ import org.objectweb.asm.tree.MethodNode;
 
 record ClassShape(String internalName, int kind, String superName, List<String> interfaces,
 		Map<MemberKey, Integer> methods, Map<MemberKey, Integer> fields,
-		Map<String, ConstructorDelegation> constructorDelegations,
+		Map<String, ConstructorDelegation> constructorDelegations, Map<String, String> constructorCode,
 		String staticInitializer, List<String> enumConstants, List<String> recordComponents) {
 
 	private static final String STATIC_INITIALIZER = "<clinit>";
@@ -27,12 +27,14 @@ record ClassShape(String internalName, int kind, String superName, List<String> 
 	static ClassShape of(ClassNode node) {
 		var methods = new LinkedHashMap<MemberKey, Integer>();
 		var constructorDelegations = new TreeMap<String, ConstructorDelegation>();
+		var constructorCode = new TreeMap<String, String>();
 		MethodNode staticInitializer = null;
 		for (var method : node.methods) {
 			if (ConstructorSplit.CONSTRUCTOR.equals(method.name)) {
 				var call = ConstructorSplit.delegationCall(node, method);
 				constructorDelegations.put(method.desc,
 						new ConstructorDelegation(Fingerprint.upTo(method, call), call.owner, call.desc));
+				constructorCode.put(method.desc, Fingerprint.ofWholeBody(method));
 			}
 			else if (STATIC_INITIALIZER.equals(method.name)) {
 				staticInitializer = method;
@@ -56,7 +58,7 @@ record ClassShape(String internalName, int kind, String superName, List<String> 
 			}
 		}
 		return new ClassShape(node.name, node.access & KINDS, node.superName, List.copyOf(node.interfaces), methods,
-				fields, constructorDelegations, Fingerprint.ofWholeBody(staticInitializer),
+				fields, constructorDelegations, constructorCode, Fingerprint.ofWholeBody(staticInitializer),
 				List.copyOf(enumConstants), List.copyOf(recordComponents));
 	}
 

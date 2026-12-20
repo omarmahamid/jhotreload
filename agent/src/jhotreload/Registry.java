@@ -4,6 +4,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.SwitchPoint;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +21,8 @@ final class Registry {
 
 	private static final ConcurrentHashMap<String, ReloadableClass> CLASSES_BY_NAME = new ConcurrentHashMap<>();
 
+	private static final Object REGISTRATION = new Object();
+
 	private static volatile Set<String> classFilesOnDisk = Set.of();
 
 	private static volatile SwitchPoint epoch = new SwitchPoint();
@@ -33,8 +36,12 @@ final class Registry {
 	private record Prepared(ReloadableClass reloadable, ClassVersion version) {
 	}
 
-	static void classFilesOnDisk(Set<String> internalNames) {
-		classFilesOnDisk = internalNames;
+	static synchronized void classFilesSeenOnDisk(Set<String> internalNames) {
+		if (!classFilesOnDisk.containsAll(internalNames)) {
+			var everSeen = new HashSet<>(classFilesOnDisk);
+			everSeen.addAll(internalNames);
+			classFilesOnDisk = Set.copyOf(everSeen);
+		}
 	}
 
 	static boolean isReloadableName(String internalName) {
@@ -48,27 +55,57 @@ final class Registry {
 	static void register(MethodHandles.Lookup lookup) {
 		var type = lookup.lookupClass();
 		var internalName = type.getName().replace('.', '/');
-		var awaiting = AWAITING_FIRST_USE.remove(internalName);
-		if (awaiting == null) {
-			throw new IllegalStateException(type.getName() + " registered without having been rewritten on load");
+		synchronized (REGISTRATION) {
+			if (CLASSES.containsKey(type)) {
+				return;
+			}
+			var awaiting = AWAITING_FIRST_USE.remove(internalName);
+			if (awaiting == null) {
+				throw new IllegalStateException(
+						type.getName() + " registered without having been rewritten on load");
+			}
+			try {
+				var reloadable = new ReloadableClass(lookup, awaiting.master());
+				reloadable.publish(reloadable.define(awaiting.newestClassFile()));
+				CLASSES.put(type, reloadable);
+				CLASSES_BY_NAME.put(internalName, reloadable);
+			}
+			catch (ReflectiveOperationException failure) {
+				throw new IllegalStateException("Could not define version 0 of " + type.getName(), failure);
+			}
 		}
-		try {
-			var reloadable = new ReloadableClass(lookup, awaiting.master());
-			reloadable.publish(reloadable.define(awaiting.newestClassFile()));
-			CLASSES.put(type, reloadable);
-			CLASSES_BY_NAME.put(internalName, reloadable);
-		}
-		catch (ReflectiveOperationException failure) {
-			throw new IllegalStateException("Could not define version 0 of " + type.getName(), failure);
+	}
+
+	static void registerLoaded(Class<?> type, ClassShape master, byte[] classFile, boolean constructorsStayAsLoaded)
+			throws ReflectiveOperationException {
+		var lookup = MethodHandles.privateLookupIn(type, MethodHandles.lookup());
+		var reloadable = ReloadableClass.loadedBeforeTheAgent(lookup, master, constructorsStayAsLoaded);
+		reloadable.publish(reloadable.define(classFile));
+		CLASSES.put(type, reloadable);
+		CLASSES_BY_NAME.put(master.internalName(), reloadable);
+	}
+
+	static boolean isRegistered(Class<?> type) {
+		return CLASSES.containsKey(type);
+	}
+
+	static void forget(Class<?> type) {
+		if (CLASSES.remove(type) != null) {
+			CLASSES_BY_NAME.remove(type.getName().replace('.', '/'));
 		}
 	}
 
 	static Optional<ReloadableClass> find(Class<?> type) {
 		var registered = CLASSES.get(type);
-		if (registered != null || !isReloadableName(type.getName().replace('.', '/'))) {
+		if (registered != null || !AWAITING_FIRST_USE.containsKey(type.getName().replace('.', '/'))) {
 			return Optional.ofNullable(registered);
 		}
-		initialize(type);
+		try {
+			register(MethodHandles.privateLookupIn(type, MethodHandles.lookup()));
+		}
+		catch (IllegalAccessException closedToTheAgent) {
+			initialize(type);
+		}
 		return Optional.ofNullable(CLASSES.get(type));
 	}
 
@@ -82,13 +119,19 @@ final class Registry {
 		for (var current = type; current != null; current = current.getSuperclass()) {
 			ordered.add(current);
 		}
+		var interfaces = new LinkedHashSet<Class<?>>();
 		var unexplored = new ArrayDeque<Class<?>>(ordered);
 		while (!unexplored.isEmpty()) {
 			for (var implemented : unexplored.remove().getInterfaces()) {
-				if (ordered.add(implemented)) {
+				if (interfaces.add(implemented)) {
 					unexplored.add(implemented);
 				}
 			}
+		}
+		while (!interfaces.isEmpty()) {
+			var mostSpecific = interfaceThatNoOtherExtends(interfaces);
+			interfaces.remove(mostSpecific);
+			ordered.add(mostSpecific);
 		}
 		return List.copyOf(ordered);
 	}
@@ -98,6 +141,19 @@ final class Registry {
 			return MethodHandles.classData(caller, CLASS_DATA_NAME, ReloadableClass.class);
 		}
 		return require(caller.lookupClass());
+	}
+
+	private static Class<?> interfaceThatNoOtherExtends(Set<Class<?>> interfaces) {
+		for (var candidate : interfaces) {
+			var isExtendedByAnother = false;
+			for (var other : interfaces) {
+				isExtendedByAnother |= other != candidate && candidate.isAssignableFrom(other);
+			}
+			if (!isExtendedByAnother) {
+				return candidate;
+			}
+		}
+		throw new IllegalStateException("Interfaces cannot extend each other in a cycle: " + interfaces);
 	}
 
 	static SwitchPoint epoch() {
@@ -162,7 +218,8 @@ final class Registry {
 				outcomes.add(outcome(shape, ReloadOutcome.Status.UNCHANGED, ""));
 			}
 			else {
-				var reason = shape.reasonItCannotReplace(reloadable.master());
+				var reason = shape.reasonItCannotReplace(reloadable.master())
+					.or(() -> reloadable.reasonItsConstructorsCannotChangeTo(shape));
 				if (reason.isPresent()) {
 					outcomes.add(outcome(shape, ReloadOutcome.Status.REFUSED, "needs restart: " + reason.get()));
 					refused = true;
